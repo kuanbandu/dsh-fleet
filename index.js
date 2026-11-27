@@ -93,11 +93,12 @@ export function apply(ctx, config = {}) {
 
   // Ops log: a real file next to the runs, mirrored to the Host logger when it
   // lands somewhere visible. This profile's ctx.logger does not.
-  if (local.agents.length) {
-    ctx.logger?.info?.(`dsh-fleet: 已合并 ${local.agents.length} 条本机覆盖（${local.source}）`)
-  }
-
   const sink = createFileLogger({ dir: resolved.dataDir })
+  if (local.agents.length) {
+    sink.info(`已合并 ${local.agents.length} 条本机覆盖（${local.source}）`)
+  } else if (local.source) {
+    sink.info(`本机覆盖文件不可解析，已忽略（${local.source}）`)
+  }
   const logger = {
     path: sink.path,
     info: (message) => {

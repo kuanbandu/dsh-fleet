@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildAgentTable, buildBrief, DEFAULT_AGENTS, readLocalOverrides } from '../lib/agents.js'
 import { parseTranscript, readAgentTranscript } from '../lib/transcript.js'
-import { Fleet, isAlive, tailFile } from '../lib/runner.js'
+import { Fleet, isAlive, readHandoff, tailFile, usageOf } from '../lib/runner.js'
 
 const STUB = new URL('./stub-agent.mjs', import.meta.url).pathname
 let failures = 0
@@ -128,6 +128,10 @@ console.log('dsh-fleet selftest')
   const finished = await until(() => ['timeout', 'stopped', 'failed', 'done'].includes(fleet.view(run.runId).state), 20_000)
   const view = fleet.view(run.runId)
   check('deadline kills the worker', finished && view.state === 'timeout', view.state)
+  // 2026-12 起改成三段式：0.85T 收尾窗口、0.95T SIGTERM、1.0T 硬截止。
+  check('deadline 触发收尾窗口标记', Boolean(view.windDownAt), String(view.windDownAt))
+  check('deadline 触发 SIGTERM 收尾标记', Boolean(view.termAt), String(view.termAt))
+  check('超时后保留输出尾巴', typeof view.partialTail === 'string' && view.partialTail.length > 0, String(view.partialTail).slice(0, 60))
   check('deadline is recorded on the run', String(view.note ?? '').includes('截止时间'), view.note)
   fleet.dispose()
 }
@@ -253,6 +257,22 @@ console.log('dsh-fleet selftest')
   check('远端 run 不被误判 suspect', mcpView.suspect.length === 0 && httpView.suspect.length === 0)
   fleet.dispose()
   stub.kill('SIGTERM')
+}
+
+// --- stop-loss artefacts ---------------------------------------------------
+console.log('stop-loss')
+{
+  const dir = freshDir('handoff')
+  check('handoff: 没有文件时 found=false', readHandoff(dir).found === false)
+  writeFileSync(join(dir, 'handoff.md'), '## 已确认\n- /phpMyAdmin 返回 200\n')
+  const got = readHandoff(dir)
+  check('handoff: 读到内容', got.found && got.text.includes('/phpMyAdmin'), got.text)
+  writeFileSync(join(dir, 'handoff.md'), 'x'.repeat(9000))
+  check('handoff: 超长截断', readHandoff(dir, 6000).text.length < 6200, String(readHandoff(dir, 6000).text.length))
+
+  check('usage: 解析 total_tokens', usageOf('done. total_tokens: 12,345')?.total === 12345, JSON.stringify(usageOf('done. total_tokens: 12,345')))
+  check('usage: 解析 input/output 相加', usageOf('{"input_tokens":100,"output_tokens":250}')?.total === 350, JSON.stringify(usageOf('{"input_tokens":100,"output_tokens":250}')))
+  check('usage: 无 token 时返回 null（不编数字）', usageOf('all good, nothing to report') === null)
 }
 
 // --- per-machine overrides -------------------------------------------------

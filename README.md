@@ -74,8 +74,11 @@ dsh session ── fleet_status / fleet_result collect → synthesised answer
 
 - **Queue and slots**: `maxConcurrent` (default 4) caps parallelism; the rest queue up instead of
   melting the machine. Backlog limit 64.
-- **Deadlines**: every worker has a `timeoutSec`; on expiry SIGTERM, then SIGKILL 8 seconds later,
-  state recorded as `timeout`.
+- **Deadlines come in three stages** — not a single guillotine at T: at `0.85×T` the run enters a
+  wind-down window (the worker is told to write what it has confirmed into `handoff.md`), at
+  `0.95×T` it gets SIGTERM so it can flush that file, and at `T` it is forcibly stopped (SIGTERM,
+  then SIGKILL after 8s). A run killed this way still delivers its `handoff` and `partialTail` —
+  half a result beats none.
 - **Retries**: `retryLimit` (default 0); on retry the previous attempt's log tail is kept in the same
   `out.log` rather than silently discarded.
 - **Adoption after restart**: state is persisted to `state.json`; after a Harness restart workers are
@@ -248,7 +251,7 @@ None of the following was planned up front; every item came out of running actua
 ## 8. Self-test
 
 ```bash
-node scripts/selftest.mjs     # 48 checks: dirs/brief/round-trip/slots/deadline/stop/retry/adoption/suspect/retention/MCP+REST adapters/machine-local overrides
+node scripts/selftest.mjs     # 57 checks: dirs/brief/round-trip/slots/deadline/stop/retry/adoption/suspect/retention/MCP+REST adapters/machine-local overrides
 ```
 
 The self-test uses `scripts/stub-agent.mjs` as a fake worker: it burns no tokens and touches no

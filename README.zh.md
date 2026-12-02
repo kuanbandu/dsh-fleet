@@ -68,7 +68,9 @@ dsh 会话 ── fleet_status / fleet_result 收结果 → 综合成结论
 ## 3. 写死的约束（不靠提示词祈祷）
 
 - **队列与槽位**：`maxConcurrent`（默认 4）控制并行数，多出来的排队，不炸机器；待执行上限 64。
-- **截止时间**：每个 worker 都有 `timeoutSec`，到点 SIGTERM，8 秒后 SIGKILL，状态记 `timeout`。
+- **截止时间分三段**（不是到点一刀切）：`0.85×T` 进收尾窗口（提示 worker 把已确认结论写进
+  `handoff.md`）、`0.95×T` 发 SIGTERM 给落盘时间、`T` 硬截止（SIGTERM + 8s 后 SIGKILL）。
+  被收尾掐断的 run 仍然带 `handoff` 与 `partialTail` 交付——半个产出好过零。
 - **失败重试**：`retryLimit`（默认 0），重试时上一轮日志尾巴保留在同一个 `out.log` 里。
 - **重启可接管**：状态落盘 `state.json`；Harness 重启后按 pid 重新接管（`adopted`），
   进程已死的记 `lost`，不假装成功。
@@ -218,7 +220,7 @@ $DSH_HOME/plugin-data/dsh-fleet/
 ## 8. 自测
 
 ```bash
-node scripts/selftest.mjs     # 48 项：目录/简报/闭环/槽位/截止/停止/重试/重启接管/suspect/记录保留/MCP 与 HTTP 适配器
+node scripts/selftest.mjs     # 57 项：目录/简报/闭环/槽位/截止/停止/重试/重启接管/suspect/记录保留/MCP 与 HTTP 适配器
 ```
 
 自测用 `scripts/stub-agent.mjs` 当假 worker，不花一个 token，也不碰任何外部 CLI。

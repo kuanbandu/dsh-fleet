@@ -55,7 +55,7 @@ dsh 会话 ── fleet_status / fleet_result 收结果 → 综合成结论
         └── 看门狗：截止时间、失败重试、崩溃重启后接管状态、槽位回收、日志落盘
 ```
 
-## 2. 五个工具
+## 2. 六个工具
 
 | 工具 | 作用 | 关键参数 |
 |---|---|---|
@@ -63,6 +63,7 @@ dsh 会话 ── fleet_status / fleet_result 收结果 → 综合成结论
 | `fleet_dispatch` | 派活，立刻返回 runId | `goal`（用户原话）、`agents[]`、`assignments[]`、`context`、`cwd`、`timeoutSec`、`waitSec` |
 | `fleet_status` | 进度、耗时、退出码、日志尾部 | `runId`（可 `all`）、`waitSec`（内联等待，省 sleep） |
 | `fleet_result` | 取一个 worker 的交付 | `runId`、`full`、`tailLines` |
+| `fleet_facts` | engagement 交战笔记：列已知事实、提交前查重、手工补一条 | `target`、`action: list\|check\|add`、`url`、`value` |
 | `fleet_stop` | 取消（SIGTERM → 8s → SIGKILL） | `runId` 或 `all`、`reason` |
 
 ## 3. 写死的约束（不靠提示词祈祷）
@@ -169,6 +170,24 @@ $DSH_HOME/plugin-data/dsh-fleet/
 
 这样仓库和 npm 包里只有通用默认值，别人装上就能用；本机要钉的路径只存在本地。
 
+## 5.5 engagement 交战笔记（跨 run 的记忆）
+
+挖赏金最贵的信息是「这个目标上已经确认了什么」。worker 是短命的，笔记要活在 worker 之外：
+
+```
+$DSH_HOME/plugin-data/dsh-fleet/engagements/<target>/facts.jsonl
+```
+
+- **派活时自动注入**：`fleet_dispatch({ target })` 会把该目标的已知事实拼进简报末尾
+  （「已知事实（本 engagement 的历史记录，别重复探测）」），worker 不会把同一批路径再打一遍。
+- **收工自动归档**：`fleet_result` 从 handoff / 部分输出 / 全文里抽事实落库——只抽能被人工复核的
+  模式（URL + 状态码、组件版本、暴露面结论），解析不到就不写，**不编数字**。
+- **提交前查重**：`fleet_facts action=check` 用 URL/版本比对历史，命中就提示"这条记过"——
+  重复提交是国内平台最常见的驳回原因之一。
+
+一条事实长这样：`{key, type, url?, value, evidence?, runId?, ts}`，`key` 归一化后去重
+（`http://A/x/` 与 `http://a/x` 视为同一条）。
+
 ## 6. 实战校准（真实交付里补出来的东西）
 
 下面每一条都不是设计时想到的，是被真实任务打出来的。
@@ -220,7 +239,7 @@ $DSH_HOME/plugin-data/dsh-fleet/
 ## 8. 自测
 
 ```bash
-node scripts/selftest.mjs     # 57 项：目录/简报/闭环/槽位/截止/停止/重试/重启接管/suspect/记录保留/MCP 与 HTTP 适配器
+node scripts/selftest.mjs     # 67 项：目录/简报/闭环/槽位/截止/停止/重试/重启接管/suspect/记录保留/MCP 与 HTTP 适配器
 ```
 
 自测用 `scripts/stub-agent.mjs` 当假 worker，不花一个 token，也不碰任何外部 CLI。

@@ -60,7 +60,7 @@ dsh session ── fleet_status / fleet_result collect → synthesised answer
         └── watchdog: deadlines, retries, re-adoption after restart, slot reclamation, logs on disk
 ```
 
-## 2. The five tools
+## 2. The six tools
 
 | Tool | Purpose | Key parameters |
 |---|---|---|
@@ -68,6 +68,7 @@ dsh session ── fleet_status / fleet_result collect → synthesised answer
 | `fleet_dispatch` | Dispatch work, returns a runId immediately | `goal` (the user's own words), `agents[]`, `assignments[]`, `context`, `cwd`, `timeoutSec`, `waitSec` |
 | `fleet_status` | Progress, elapsed time, exit code, log tail | `runId` (or `all`), `waitSec` (inline wait instead of sleeping) |
 | `fleet_result` | Collect one worker's deliverable | `runId`, `full`, `tailLines` |
+| `fleet_facts` | Engagement notes: list known facts, duplicate check, add one by hand | `target`, `action: list\|check\|add`, `url`, `value` |
 | `fleet_stop` | Cancel (SIGTERM → 8s → SIGKILL) | `runId` or `all`, `reason` |
 
 ## 3. Constraints built into the plugin (not left to prompt-following)
@@ -187,6 +188,26 @@ committed and never published):
 That way the repository and the npm package carry generic defaults that work out of the box, while the
 paths this machine pins stay local.
 
+## 5.5 Engagement notes (memory across runs)
+
+The most valuable thing in bounty work is *what has already been confirmed about this target*.
+Workers are short-lived; the notes must outlive them:
+
+```
+$DSH_HOME/plugin-data/dsh-fleet/engagements/<target>/facts.jsonl
+```
+
+- **Injected at dispatch**: `fleet_dispatch({ target })` appends the engagement's known facts to the
+  brief ("known facts — do not re-probe"), so the next worker does not walk the same paths again.
+- **Archived on collection**: `fleet_result` extracts facts from the handoff, the partial output and
+  the full log — only patterns a human can re-check (URL + status code, component version, exposure
+  conclusion). If nothing matches, nothing is written: **no invented numbers**.
+- **Duplicate check before submitting**: `fleet_facts action=check` compares a candidate against the
+  notes; domestic platforms reject duplicate submissions more often than anything else.
+
+A fact is `{key, type, url?, value, evidence?, runId?, ts}`; `key` normalizes the URL so
+`http://A/x/` and `http://a/x` collapse into one entry.
+
 ## 6. Calibration from real engagements
 
 None of the following was planned up front; every item came out of running actual work.
@@ -251,7 +272,7 @@ None of the following was planned up front; every item came out of running actua
 ## 8. Self-test
 
 ```bash
-node scripts/selftest.mjs     # 57 checks: dirs/brief/round-trip/slots/deadline/stop/retry/adoption/suspect/retention/MCP+REST adapters/machine-local overrides
+node scripts/selftest.mjs     # 67 checks: dirs/brief/round-trip/slots/deadline/stop/retry/adoption/suspect/retention/MCP+REST adapters/machine-local overrides
 ```
 
 The self-test uses `scripts/stub-agent.mjs` as a fake worker: it burns no tokens and touches no

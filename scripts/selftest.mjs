@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildAgentTable, buildBrief, DEFAULT_AGENTS, readLocalOverrides } from '../lib/agents.js'
 import { parseTranscript, readAgentTranscript } from '../lib/transcript.js'
+import { appendFacts, briefFacts, extractFacts, findDuplicates, readFacts, safeName } from '../lib/facts.js'
 import { Fleet, isAlive, readHandoff, tailFile, usageOf } from '../lib/runner.js'
 
 const STUB = new URL('./stub-agent.mjs', import.meta.url).pathname
@@ -274,6 +275,36 @@ console.log('stop-loss')
   check('usage: 解析 total_tokens', usageOf('done. total_tokens: 12,345')?.total === 12345, JSON.stringify(usageOf('done. total_tokens: 12,345')))
   check('usage: 解析 input/output 相加', usageOf('{"input_tokens":100,"output_tokens":250}')?.total === 350, JSON.stringify(usageOf('{"input_tokens":100,"output_tokens":250}')))
   check('usage: 无 token 时返回 null（不编数字）', usageOf('all good, nothing to report') === null)
+}
+
+// --- engagement facts ------------------------------------------------------
+console.log('facts')
+{
+  const text = [
+    '1. 打开 https://www.infosec.com.cn/phpMyAdmin/index.php ，返回 200，就是登录页',
+    '2. https://www.infosec.com.cn/phpMyAdmin/README 返回 200，phpMyAdmin Version 3.5.8.2',
+    '3. https://www.infosec.com.cn/admin 返回 302 跳到 /admin/log/login',
+    '4. 这个 https://www.infosec.com.cn/phpMyAdmin/ 是未授权暴露',
+  ].join('\n')
+  const facts = extractFacts(text)
+  check('facts: 抽出 URL+状态码', facts.filter(f => f.type === 'http').length >= 3, JSON.stringify(facts.map(f => f.type)))
+  check('facts: 抽出组件版本', facts.some(f => f.type === 'version' && f.value === '3.5.8.2'), JSON.stringify(facts.find(f => f.type === 'version')))
+  check('facts: 组件名不吞 URL 残片', facts.filter(f => f.type === 'version').every(f => !String(f.asset ?? '').includes('.')), JSON.stringify(facts.filter(f => f.type === 'version')))
+
+  const dir = freshDir('facts')
+  const target = 'www.infosec.com.cn:443'
+  const first = appendFacts(dir, target, facts, { runId: 'r-1' })
+  const second = appendFacts(dir, target, facts, { runId: 'r-2' })
+  check('facts: 首次写入', first.added === facts.length, JSON.stringify({ added: first.added, skipped: first.skipped }))
+  check('facts: 重复写入被抑制', second.added === 0 && second.skipped === facts.length, JSON.stringify(second))
+  check('facts: 读回条数一致', readFacts(dir, target).length === facts.length)
+  check('facts: 目录名安全化', safeName('www.Infosec.com.cn:443') === 'www.infosec.com.cn-443', safeName('www.Infosec.com.cn:443'))
+
+  const hits = findDuplicates(readFacts(dir, target), [{ type: 'http', url: 'https://www.infosec.com.cn/phpMyAdmin/index.php/', value: '200' }])
+  check('facts: 尾斜杠也能查重', hits.length === 1, JSON.stringify(hits.map(h => h.known.key)))
+  const brief = briefFacts(readFacts(dir, target))
+  check('facts: 简报片段包含已知 URL', brief.includes('phpMyAdmin/index.php'), brief.slice(0, 80))
+  check('facts: 空 engagement 返回空简报', briefFacts([]) === '')
 }
 
 // --- per-machine overrides -------------------------------------------------

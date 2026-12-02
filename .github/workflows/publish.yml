@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # 建 GitHub Release 需要写权限
   id-token: write # OIDC：让 npm 验证「本次发布确实来自本仓库的这个工作流」
 
 jobs:
@@ -29,6 +29,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 生成版本说明要按 git 历史取提交
 
       # 不要设置 registry-url：它会让 npm 退回 token 流程、跳过 OIDC 交换
       - uses: actions/setup-node@v4
@@ -62,3 +64,20 @@ jobs:
       - name: 发布（OIDC + provenance，无需任何 secret）
         if: steps.check.outputs.skip != 'true'
         run: npm publish --access public --provenance
+
+      - name: 建 GitHub Release（带版本与提交说明）
+        if: steps.check.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "release $TAG 已存在，跳过"; exit 0
+          fi
+          PREV=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)
+          RANGE="${PREV:+$PREV..}$TAG"
+          NOTES=$(printf 'npm: `%s`\nhttps://www.npmjs.com/package/@kuanbandu/dsh-fleet/v/%s\n\n本版提交：\n\n' "$V" "$V"; git log --pretty='- %s' "$RANGE" | head -40)
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --title "$TAG · @kuanbandu/dsh-fleet@$V" \
+            --notes "$NOTES"

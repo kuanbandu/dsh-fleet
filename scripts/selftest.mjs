@@ -132,7 +132,8 @@ console.log('dsh-fleet selftest')
   check('deadline 触发收尾窗口标记', Boolean(view.windDownAt), String(view.windDownAt))
   check('deadline 触发 SIGTERM 收尾标记', Boolean(view.termAt), String(view.termAt))
   check('超时后保留输出尾巴（字段存在即可，可能为空）', typeof view.partialTail === 'string' || view.partialTail === null, String(view.partialTail).slice(0, 60))
-  check('deadline is recorded on the run', String(view.note ?? '').includes('截止时间'), view.note)
+  // 走到哪一段取决于轮询落点：硬截止写「截止时间」，0.95T 优雅 SIGTERM 写「收尾」，两者都算记录在案
+  check('deadline is recorded on the run', /截止时间|收尾/.test(String(view.note ?? '')), view.note)
   fleet.dispose()
 }
 

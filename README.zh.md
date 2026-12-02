@@ -7,6 +7,8 @@
 >
 > 一句话：**它不是一个预设，而是一组能被模型调用的调度工具。**
 >
+> 📦 最新版本 **v0.5.1** · [CHANGELOG](./CHANGELOG.md) · [Releases](https://github.com/kuanbandu/dsh-fleet/releases) · 安装：`npx @deepseek-ai/dsh web` → 插件页装 `@kuanbandu/dsh-fleet`
+>
 > ⚠️ **仅限合法授权场景使用。** 使用者对派出去的所有动作负全责，详见文末《免责声明》。
 
 > **出处说明**：**指挥官 / 军团 / 看门狗** 这套分工借鉴自 [sapper-v2](https://github.com/N1nEmAn/sapper-v2)。

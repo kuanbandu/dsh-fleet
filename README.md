@@ -8,6 +8,8 @@
 >
 > In one line: **not a preset, but a set of scheduling tools the model can call.**
 >
+> 📦 最新版本 **v0.5.1** · [CHANGELOG](./CHANGELOG.md) · [Releases](https://github.com/kuanbandu/dsh-fleet/releases) · 安装：`npx @deepseek-ai/dsh web` → 插件页装 `@kuanbandu/dsh-fleet`
+>
 > ⚠️ **Authorized use only.** You are fully responsible for every action your workers take — see
 > [Disclaimer](#disclaimer) at the end.
 

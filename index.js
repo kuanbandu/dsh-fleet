@@ -149,7 +149,8 @@ export function apply(ctx, config = {}) {
         text: [
           '## 军团（外部 agent 调度）',
           'fleet_* 工具可以把活派给外部执行体（命令行 agent、或协议驱动的平台）在后台并行干活：',
-          'fleet_agents（花名册/探活）→ fleet_dispatch（派活，返回 runId）→ fleet_status（进度，可内联等待）→ fleet_result（取交付）→ fleet_facts（交战笔记：查已知事实/提交前查重）→ fleet_stop（取消）。',
+          'fleet_agents（花名册/探活）→ fleet_dispatch（派活）→ fleet_status（进度）→ fleet_result（取交付）→ fleet_facts（交战笔记/查重）→ fleet_pipeline（赏金流水线：recon→verify→report→submit）→ fleet_stop（取消）。',
+          '- 多阶段挖洞优先用 fleet_pipeline：它按阶段派活、用交战笔记交接、门禁不过就停；report 阶段自动把 finding 草稿写到 engagements/<target>/findings/，submit 阶段只出清单，绝不自动提交。',
           '- 挖漏洞这类多轮工作，派活时给 target（厂商名/主域名）：插件会把该目标已确认的事实拼进简报，避免重复探测；收工时把新事实归档。提交前用 fleet_facts action=check 查重。',
           'cli 型直接跑命令行；mcp/http 型由协议驱动把一个平台队列/任务当成一个 run 来监管，凭据从 secrets.json 读。能派谁一律以 fleet_agents 的实际花名册为准。',
           '规则：',

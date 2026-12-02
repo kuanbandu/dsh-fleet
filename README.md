@@ -62,7 +62,7 @@ dsh session ── fleet_status / fleet_result collect → synthesised answer
         └── watchdog: deadlines, retries, re-adoption after restart, slot reclamation, logs on disk
 ```
 
-## 2. The six tools
+## 2. The seven tools
 
 | Tool | Purpose | Key parameters |
 |---|---|---|
@@ -71,6 +71,7 @@ dsh session ── fleet_status / fleet_result collect → synthesised answer
 | `fleet_status` | Progress, elapsed time, exit code, log tail | `runId` (or `all`), `waitSec` (inline wait instead of sleeping) |
 | `fleet_result` | Collect one worker's deliverable | `runId`, `full`, `tailLines` |
 | `fleet_facts` | Engagement notes: list known facts, duplicate check, add one by hand | `target`, `action: list\|check\|add`, `url`, `value` |
+| `fleet_pipeline` | Bounty pipeline: recon→verify→report→submit with hard gates and a generated draft (never auto-submits) | `target`, `goal`, `agent`, `stages`, `stageTimeoutSec` |
 | `fleet_stop` | Cancel (SIGTERM → 8s → SIGKILL) | `runId` or `all`, `reason` |
 
 ## 3. Constraints built into the plugin (not left to prompt-following)
@@ -210,6 +211,31 @@ $DSH_HOME/plugin-data/dsh-fleet/engagements/<target>/facts.jsonl
 A fact is `{key, type, url?, value, evidence?, runId?, ts}`; `key` normalizes the URL so
 `http://A/x/` and `http://a/x` collapse into one entry.
 
+## 5.6 The bounty pipeline (`fleet_pipeline`)
+
+Bounty work is not "dispatch one agent and hope". The pipeline splits it into four stages that
+**hand over through the engagement notes, and stop when a gate is not satisfied**:
+
+| Stage | What it does | Gate to enter it |
+|---|---|---|
+| `recon` | Map the attack surface: live endpoints, component versions, suspicious paths | at least 1 `http` fact |
+| `verify` | Read-only reproduction, evidence, explicit boundaries | at least 1 `exposure` fact |
+| `report` | Render `engagements/<target>/findings/<slug>.md` from the notes | — |
+| `submit` | Produce the submission checklist + duplicate check | **never submits anything** |
+
+Design notes:
+
+- **Gates are hard**: `recon` maps, it does not prove; without an `exposure` fact the pipeline refuses
+  to enter `verify` and tells you exactly what is missing.
+- **The draft is rendered from facts**: evidence table and reproduction commands come from the notes,
+  so they cannot drift; boundaries always state what has *not* been proven.
+- **Submission stays human**: the `submit` stage returns a checklist and duplicates only — the plugin
+  has no submission capability at all.
+
+```js
+fleet_pipeline({ target: 'www.infosec.com.cn', goal: 'map the site and write the finding', agent: 'opencode' })
+```
+
 ## 6. Calibration from real engagements
 
 None of the following was planned up front; every item came out of running actual work.
@@ -274,7 +300,7 @@ None of the following was planned up front; every item came out of running actua
 ## 8. Self-test
 
 ```bash
-node scripts/selftest.mjs     # 67 checks: dirs/brief/round-trip/slots/deadline/stop/retry/adoption/suspect/retention/MCP+REST adapters/machine-local overrides
+node scripts/selftest.mjs     # 79 checks: dirs/brief/round-trip/slots/deadline/stop/retry/adoption/suspect/retention/MCP+REST adapters/machine-local overrides
 ```
 
 The self-test uses `scripts/stub-agent.mjs` as a fake worker: it burns no tokens and touches no

@@ -2,6 +2,14 @@
 
 版本号与 GitHub Release 一一对应；`git tag vX.Y.Z` 会触发 CI 发布到 npm 并自动建 Release。
 
+## v0.6.0
+
+- 新增 `fleet_pipeline`：recon → verify → report → submit 阶段化编排，阶段间用交战笔记交接
+- 硬门禁：`recon` 需 ≥1 条 http 事实才进 `verify`；`verify` 需 ≥1 条 exposure 事实才进 `report`
+- `report` 阶段从事实渲染 finding 草稿到 `engagements/<target>/findings/<slug>.md`
+- `submit` 阶段只返回 checklist 与重复项，**插件没有任何提交能力**
+- 自测 67 → 79 项
+
 ## v0.5.1
 
 - CI：推 tag 时自动创建 GitHub Release（标题带版本号，正文含 npm 链接与本版提交列表）

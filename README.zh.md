@@ -57,7 +57,7 @@ dsh 会话 ── fleet_status / fleet_result 收结果 → 综合成结论
         └── 看门狗：截止时间、失败重试、崩溃重启后接管状态、槽位回收、日志落盘
 ```
 
-## 2. 六个工具
+## 2. 七个工具
 
 | 工具 | 作用 | 关键参数 |
 |---|---|---|
@@ -66,6 +66,7 @@ dsh 会话 ── fleet_status / fleet_result 收结果 → 综合成结论
 | `fleet_status` | 进度、耗时、退出码、日志尾部 | `runId`（可 `all`）、`waitSec`（内联等待，省 sleep） |
 | `fleet_result` | 取一个 worker 的交付 | `runId`、`full`、`tailLines` |
 | `fleet_facts` | engagement 交战笔记：列已知事实、提交前查重、手工补一条 | `target`、`action: list\|check\|add`、`url`、`value` |
+| `fleet_pipeline` | 赏金流水线：recon→verify→report→submit，阶段门禁 + 报告落盘（不自动提交） | `target`、`goal`、`agent`、`stages`、`stageTimeoutSec` |
 | `fleet_stop` | 取消（SIGTERM → 8s → SIGKILL） | `runId` 或 `all`、`reason` |
 
 ## 3. 写死的约束（不靠提示词祈祷）
@@ -190,6 +191,28 @@ $DSH_HOME/plugin-data/dsh-fleet/engagements/<target>/facts.jsonl
 一条事实长这样：`{key, type, url?, value, evidence?, runId?, ts}`，`key` 归一化后去重
 （`http://A/x/` 与 `http://a/x` 视为同一条）。
 
+## 5.6 赏金流水线（`fleet_pipeline`）
+
+挖赏金不是"派一个 agent 干到底"。流水线把它拆成四个阶段，**阶段之间用交战笔记交接，
+门禁不过就停**：
+
+| 阶段 | 做什么 | 门禁（进下一阶段的前提） |
+|---|---|---|
+| `recon` | 摊开攻击面：存活端点、组件版本、可疑路径 | 至少 1 条 `http` 事实 |
+| `verify` | 只读复现候选，留证据，写清边界 | 至少 1 条 `exposure` 事实 |
+| `report` | 按模板生成 `engagements/<target>/findings/<slug>.md` | — |
+| `submit` | 出待提交清单 + 查重结论 | **永远不自动提交** |
+
+设计要点：
+
+- **门禁是硬的**：`recon` 只摊面、不证明；没有 `exposure` 事实就进不了 `verify`，直接停下告诉你缺什么。
+- **报告由事实渲染**：草稿里的证据表、复现命令都来自 notes，不能和记录漂移；边界一律写"未能证明"。
+- **提交留给人**：`submit` 阶段只返回 checklist 与重复项，插件没有任何提交能力。
+
+```js
+fleet_pipeline({ target: 'www.infosec.com.cn', goal: '把官网暴露面摸清并出报告', agent: 'opencode' })
+```
+
 ## 6. 实战校准（真实交付里补出来的东西）
 
 下面每一条都不是设计时想到的，是被真实任务打出来的。
@@ -241,7 +264,7 @@ $DSH_HOME/plugin-data/dsh-fleet/engagements/<target>/facts.jsonl
 ## 8. 自测
 
 ```bash
-node scripts/selftest.mjs     # 67 项：目录/简报/闭环/槽位/截止/停止/重试/重启接管/suspect/记录保留/MCP 与 HTTP 适配器
+node scripts/selftest.mjs     # 79 项：目录/简报/闭环/槽位/截止/停止/重试/重启接管/suspect/记录保留/MCP 与 HTTP 适配器
 ```
 
 自测用 `scripts/stub-agent.mjs` 当假 worker，不花一个 token，也不碰任何外部 CLI。

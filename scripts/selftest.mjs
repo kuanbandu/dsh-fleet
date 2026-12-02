@@ -13,6 +13,7 @@ import { join } from 'node:path'
 import { buildAgentTable, buildBrief, DEFAULT_AGENTS, readLocalOverrides } from '../lib/agents.js'
 import { parseTranscript, readAgentTranscript } from '../lib/transcript.js'
 import { appendFacts, briefFacts, extractFacts, findDuplicates, readFacts, safeName } from '../lib/facts.js'
+import { STAGE_ORDER, gate, pipelineAssignment, renderFinding, slugify, stageBrief } from '../lib/pipeline.js'
 import { Fleet, isAlive, readHandoff, tailFile, usageOf } from '../lib/runner.js'
 
 const STUB = new URL('./stub-agent.mjs', import.meta.url).pathname
@@ -305,6 +306,37 @@ console.log('facts')
   const brief = briefFacts(readFacts(dir, target))
   check('facts: 简报片段包含已知 URL', brief.includes('phpMyAdmin/index.php'), brief.slice(0, 80))
   check('facts: 空 engagement 返回空简报', briefFacts([]) === '')
+}
+
+// --- bounty pipeline -------------------------------------------------------
+console.log('pipeline')
+{
+  check('pipeline: 阶段顺序固定', STAGE_ORDER.join('>') === 'recon>verify>report>submit', STAGE_ORDER.join('>'))
+
+  const empty = gate('verify', [])
+  check('pipeline: 空笔记进 verify 被拦', empty.ok === false && empty.missing[0].type === 'exposure', JSON.stringify(empty))
+
+  const facts = [
+    { type: 'http', url: 'https://www.infosec.com.cn/phpMyAdmin/index.php', value: '200', ts: '2026-12-02' },
+    { type: 'version', asset: 'phpmyadmin', value: '3.5.8.2', ts: '2026-12-02' },
+    { type: 'exposure', url: 'https://www.infosec.com.cn/phpMyAdmin/', value: '未授权', ts: '2026-12-02' },
+  ]
+  check('pipeline: 有 exposure 后放行 verify', gate('verify', facts).ok === true, JSON.stringify(gate('verify', facts)))
+  check('pipeline: recon 门禁需要 http 事实', gate('recon', [{ type: 'version', value: '1' }]).ok === false)
+
+  const brief = stageBrief('verify')
+  check('pipeline: 阶段简报含纪律', brief.includes('不要临时扩大范围') || brief.includes('只验证 recon 阶段列出的候选'), brief.slice(0, 60))
+  check('pipeline: 阶段简报含产出要求', brief.includes('产出要求'), brief.slice(0, 40))
+
+  const finding = renderFinding(facts, { target: 'www.infosec.com.cn', platform: '补天' })
+  check('pipeline: 草稿含事实表', finding.markdown.includes('| http | https://www.infosec.com.cn/phpMyAdmin/index.php | 200 |'), finding.markdown.slice(0, 120))
+  check('pipeline: 草稿含可复现命令', finding.markdown.includes("curl -sk --noproxy '*'") && finding.markdown.includes('期望 200'))
+  check('pipeline: 草稿含提交前自检', finding.markdown.includes('提交前自检') && finding.markdown.includes('查过重复'))
+  check('pipeline: 草稿不编造利用结论', finding.markdown.includes('未能证明'), '缺少边界声明')
+  check('pipeline: slug 可作文件名', /^[a-z0-9\u4e00-\u9fa5-]+$/.test(slugify('https://www.infosec.com.cn/phpMyAdmin/')), slugify('https://www.infosec.com.cn/phpMyAdmin/'))
+
+  const asg = pipelineAssignment('recon', 'www.infosec.com.cn', '把暴露面摊开')
+  check('pipeline: 分工里带目标与阶段', asg.includes('www.infosec.com.cn') && asg.includes('本次阶段'), asg.slice(0, 60))
 }
 
 // --- per-machine overrides -------------------------------------------------

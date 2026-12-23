@@ -2,6 +2,15 @@
 
 版本号与 GitHub Release 一一对应；`git tag vX.Y.Z` 会触发 CI 发布到 npm 并自动建 Release。
 
+## v0.7.0
+
+适配 DSH 0.3（0.3.0-rc.4）：
+- `engines.dsh: ^0.3.0-rc.4`：显式声明支持的 DSH 版本（之前不声明 = 任何版本都加载）
+- 协作取消：7 个工具把 `exec.signal` 传进 `waitFor`，调用被取消/超时时立刻结束等待（不杀 worker）
+- `presentCall`：7 个工具都有 Web UI 卡片标题（派活 → opencode @ target 等）
+- `isConcurrencySafe`：只读工具（花名册 list / 看进度 / 笔记查重）允许并行调用
+- 自测 79 → 81 项
+
 ## v0.6.0
 
 - 新增 `fleet_pipeline`：recon → verify → report → submit 阶段化编排，阶段间用交战笔记交接

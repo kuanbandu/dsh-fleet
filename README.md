@@ -300,7 +300,7 @@ None of the following was planned up front; every item came out of running actua
 ## 8. Self-test
 
 ```bash
-node scripts/selftest.mjs     # 79 checks: dirs/brief/round-trip/slots/deadline/stop/retry/adoption/suspect/retention/MCP+REST adapters/machine-local overrides
+node scripts/selftest.mjs     # 81 checks: dirs/brief/round-trip/slots/deadline/stop/retry/adoption/suspect/retention/MCP+REST adapters/machine-local overrides
 ```
 
 The self-test uses `scripts/stub-agent.mjs` as a fake worker: it burns no tokens and touches no

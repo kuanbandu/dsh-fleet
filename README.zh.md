@@ -28,6 +28,12 @@ npm i -g @kuanbandu/dsh-fleet          # 仅取包、不装进 profile 时
 装完在 `$DSH_HOME/plugin-data/dsh-fleet/agents.local.json` 里写本机执行体（见 5.4），重启宿主后
 `fleet_agents` 就能看到花名册。
 
+## 0.1 兼容性
+
+- 面向 **DSH 0.3**（`engines.dsh: ^0.3.0-rc.4`）；0.3.0-rc.4 实测加载，7 个工具全部注册
+- 用了 0.3 的协作取消约定：工具声明 `timeoutMs` 就会把 `exec.signal` 传进等待循环
+- 工具带 `presentCall`（Web UI 卡片标题）与只读工具的 `isConcurrencySafe`
+
 ## 1. 为什么必须是插件
 
 dsh 的模型只在被调用时才行动。要让"客户说一句话、下面一组 agent 动起来"，缺的不是提示词，
@@ -264,7 +270,7 @@ fleet_pipeline({ target: 'www.infosec.com.cn', goal: '把官网暴露面摸清�
 ## 8. 自测
 
 ```bash
-node scripts/selftest.mjs     # 79 项：目录/简报/闭环/槽位/截止/停止/重试/重启接管/suspect/记录保留/MCP 与 HTTP 适配器
+node scripts/selftest.mjs     # 81 项：目录/简报/闭环/槽位/截止/停止/重试/重启接管/suspect/记录保留/MCP 与 HTTP 适配器
 ```
 
 自测用 `scripts/stub-agent.mjs` 当假 worker，不花一个 token，也不碰任何外部 CLI。

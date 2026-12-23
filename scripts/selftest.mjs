@@ -339,6 +339,25 @@ console.log('pipeline')
   check('pipeline: 分工里带目标与阶段', asg.includes('www.infosec.com.cn') && asg.includes('本次阶段'), asg.slice(0, 60))
 }
 
+// --- cooperative cancellation (DSH 0.3) -----------------------------------
+console.log('cancellation')
+{
+  const fleet = new Fleet({ dataDir: freshDir('abort'), agents: stubAgents({ env: { STUB_SLEEP_MS: '9000' } }), pollMs: 100 })
+  const run = fleet.dispatch({ agentId: 'stub', goal: 'g', brief: 'b', cwd: tmpdir(), timeoutSec: 30 })
+  const ac = new AbortController()
+  ac.abort()
+  const t0 = Date.now()
+  const settled = await fleet.waitFor([run.runId], 10_000, ac.signal)
+  const waited = Date.now() - t0
+  check('abort: 已取消的 signal 立即结束等待', settled === false && waited < 1500, `waited=${waited}ms settled=${settled}`)
+  const ac2 = new AbortController()
+  const t1 = Date.now()
+  const quick = await fleet.waitFor([run.runId], 1200, ac2.signal)
+  check('abort: 未取消时照常等到超时', quick === false && Date.now() - t1 >= 1000, `elapsed=${Date.now() - t1}ms`)
+  fleet.stop(run.runId)
+  fleet.dispose()
+}
+
 // --- per-machine overrides -------------------------------------------------
 console.log('local overrides')
 {
